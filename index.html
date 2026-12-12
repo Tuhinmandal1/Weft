@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weft</title>
+<meta name="claude:search" content="Weft is a sync feature that keeps lists and notes working without internet and merges every device when it reconnects. The page lets you switch two sample phones to airplane mode, edit the same task and watch them merge, and drag a clock slider. It uses a violet, orange and teal palette with a braided strand down the left edge. Also called offline sync or conflict-free merge demo.">
+<meta name="description" content="Weft keeps your lists and notes working without internet and merges every device when you reconnect.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--BODY-->
+<div class="shell">
+  <aside class="rail" aria-hidden="true"><canvas id="rail"></canvas></aside>
+
+  <main class="content">
+    <header class="top">
+      <a class="mark" href="#top">Weft</a>
+      <nav aria-label="Sections">
+        <a href="#problem">Why it matters</a>
+        <a href="#try">Try it</a>
+        <a href="#how">How it works</a>
+        <a href="#faq">Questions</a>
+      </nav>
+    </header>
+
+    <!-- HERO -->
+    <section class="hero" id="top" data-braid="0.15,0.85">
+      <p class="eyebrow">Works without internet</p>
+      <h1>
+        <span class="w" style="--i:0">Two phones.</span>
+        <span class="w" style="--i:1">No signal.</span>
+        <span class="w" style="--i:2"><span class="lime">One truth.</span></span>
+      </h1>
+      <p class="lede">Weft keeps your lists and notes working when the signal drops. Edit on a train, in a lift or on a weak connection, and every device ends up with the same result when it reconnects.</p>
+      <p class="cta">
+        <a class="btn" href="#try">Try the merge</a>
+        <a class="btn ghost" href="#how">See how it works</a>
+      </p>
+
+      <div class="board" id="board" role="img" aria-label="A departure-board style display. Phone A and Phone B are offline with edits waiting. The server then receives five edits and both phones end with the same task title.">
+        <div class="r" aria-hidden="true"><span>DEVICE</span><span>TASK TITLE</span><span>STATUS</span></div>
+        <div class="r" data-r="a" aria-hidden="true"><span><i class="dot a"></i>PHONE A</span><span data-f="title">Call Ramesh</span><span data-f="status">OFFLINE · 3 EDITS WAITING</span></div>
+        <div class="r" data-r="b" aria-hidden="true"><span><i class="dot b"></i>PHONE B</span><span data-f="title">Call plumber ASAP</span><span data-f="status">OFFLINE · 2 EDITS WAITING</span></div>
+        <div class="r" data-r="s" aria-hidden="true"><span><i class="dot c"></i>SERVER</span><span data-f="title">—</span><span data-f="status">WAITING</span></div>
+      </div>
+    </section>
+
+    <!-- PROBLEM -->
+    <section id="problem" data-braid="1,0">
+      <h2 class="rv">A phone that loses signal keeps working. The trouble starts when it comes back.</h2>
+      <p class="rv">Someone edits a task on the bus. A family member edits the same task at home. When both phones reconnect, the app holds two versions of the truth. Most apps pick one and quietly drop the other.</p>
+
+      <ul class="naive rv">
+        <li><strong>The server always wins.</strong><span>The person on the bus loses their work.</span></li>
+        <li><strong>The latest timestamp wins.</strong><span>It breaks as soon as one phone clock is wrong.</span></li>
+        <li><strong>Ask the user every time.</strong><span>Nobody wants a merge dialog for a shopping list.</span></li>
+      </ul>
+      <p class="rv">Weft gives every change a stamp that does not rely on a phone having the right time, and every device follows the same rule to merge them. Drag the slider to see why that matters.</p>
+
+      <div class="panel skew rv" id="skew">
+        <label for="skewRange">Phone B's clock is <output id="skewOut" for="skewRange">5 minutes behind</output></label>
+        <input type="range" id="skewRange" min="0" max="10" step="1" value="5">
+        <ol class="story">
+          <li><b>12:00:00</b><span><i class="badge a">A</i> renames the task to “Call Ramesh”. Its clock is correct.</span></li>
+          <li><b>12:00:10</b><span><i class="badge b">B</i> goes online and receives that change.</span></li>
+          <li><b>12:00:30</b><span><i class="badge b">B</i> renames it again to “Call Ramesh at 5”. This is the newest edit.</span></li>
+        </ol>
+        <div class="verdicts">
+          <div class="verdict" id="vNaive">
+            <h3>Plain phone clocks</h3>
+            <p class="stamps" id="naiveStamps"></p>
+            <p class="result" id="naiveResult"></p>
+          </div>
+          <div class="verdict" id="vHlc">
+            <h3>Weft stamps</h3>
+            <p class="stamps" id="hlcStamps"></p>
+            <p class="result" id="hlcResult"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRY IT -->
+    <section id="try" data-braid="0.6,0.4">
+      <h2 class="rv">Try the merge</h2>
+      <p class="rv">Two phones share one task list. Everything here runs in your browser, and nothing is saved.</p>
+      <ol class="howto rv">
+        <li>Switch both phones to airplane mode.</li>
+        <li>Rename the same task on each phone.</li>
+        <li>Switch airplane mode off and read the log.</li>
+      </ol>
+      <div class="controls rv">
+        <button type="button" class="btn ghost small" id="btnConflict">Set up a conflict for me</button>
+        <button type="button" class="btn ghost small" id="btnReconnect">Reconnect both</button>
+        <button type="button" class="btn ghost small" id="btnReset">Reset</button>
+      </div>
+      <div id="play" class="play"></div>
+      <h3 class="logtitle">What the engine did</h3>
+      <ol class="log" id="log" aria-live="polite"></ol>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" data-braid="0.3,0.7">
+      <h2 class="rv">How one edit travels</h2>
+      <div class="scrolly">
+        <div class="stage-wrap">
+          <figure class="stage s1" id="stage">
+            <svg viewBox="0 0 480 420" role="img" aria-label="Diagram showing an edit moving from Phone A to the server and then to Phone B">
+              <line class="wire" x1="120" y1="115" x2="200" y2="115"/>
+              <line class="wire" x1="280" y1="115" x2="360" y2="115"/>
+
+              <g class="dev a-dev">
+                <rect class="body" x="10" y="20" width="110" height="190" rx="16"/>
+                <text class="lbl" x="65" y="48">Phone A</text>
+                <text class="scr" x="65" y="118">Call Ramesh</text>
+              </g>
+              <g class="dev srv">
+                <rect class="body" x="200" y="20" width="80" height="190" rx="16"/>
+                <text class="lbl" x="240" y="48">Server</text>
+              </g>
+              <g class="dev b-dev">
+                <rect class="body" x="360" y="20" width="110" height="190" rx="16"/>
+                <text class="lbl" x="415" y="48">Phone B</text>
+                <text class="scr old" x="415" y="118">Call plumber</text>
+                <text class="scr new" x="415" y="118">Call Ramesh</text>
+              </g>
+
+              <g class="chip chipA">
+                <rect x="10" y="232" width="110" height="64" rx="10"/>
+                <text class="t1" x="65" y="256">set title</text>
+                <text class="stamp" x="65" y="278">12:00:00 · 0 · A</text>
+              </g>
+              <g class="chip chipS">
+                <rect x="200" y="232" width="80" height="64" rx="10"/>
+                <text class="t1" x="240" y="256">#41</text>
+                <text class="stamp" x="240" y="278">set title</text>
+              </g>
+              <g class="chip chipB">
+                <rect x="360" y="232" width="110" height="64" rx="10"/>
+                <text class="t1" x="415" y="256">set title</text>
+                <text class="stamp" x="415" y="278">12:00:00 · 0 · A</text>
+              </g>
+              <text class="cap" x="65" y="318">log on phone</text>
+              <text class="cap" x="240" y="318">ordered log</text>
+              <text class="cap" x="415" y="318">log on phone</text>
+
+              <circle class="pk pk1" cx="120" cy="115" r="7"/>
+              <circle class="pk pk2" cx="280" cy="115" r="7"/>
+
+              <g class="badge-same">
+                <rect x="95" y="352" width="290" height="44" rx="22"/>
+                <text x="240" y="380">Same data on every device</text>
+              </g>
+            </svg>
+            <figcaption id="stageCap">1 of 5 · Write to the phone first</figcaption>
+          </figure>
+        </div>
+
+        <div class="steps">
+          <article class="step on" data-title="Write to the phone first">
+            <span class="num">Step 1</span>
+            <h3>Write to the phone first</h3>
+            <p>Your edit is saved on the phone straight away and the screen updates at once. Nothing waits for the network.</p>
+          </article>
+          <article class="step" data-title="Give it a stamp">
+            <span class="num">Step 2</span>
+            <h3>Give it a stamp</h3>
+            <p>Each edit gets a stamp that records when it happened and which device made it. Devices adjust their stamps when they hear from each other, so an edit made after seeing another edit always counts as later, even if the phone's clock is wrong.</p>
+          </article>
+          <article class="step" data-title="Send it when there is signal">
+            <span class="num">Step 3</span>
+            <h3>Send it when there is signal</h3>
+            <p>Edits wait in an outbox. When the phone is online it sends them together. Each edit has a unique id, so sending it again after a dropped connection never applies it twice.</p>
+          </article>
+          <article class="step" data-title="The server puts everything in order">
+            <span class="num">Step 4</span>
+            <h3>The server puts everything in order</h3>
+            <p>The server keeps one ordered list of edits. Other phones ask for everything after the last edit they saw and receive only what is new.</p>
+          </article>
+          <article class="step" data-title="Every device merges the same way">
+            <span class="num">Step 5</span>
+            <h3>Every device merges the same way</h3>
+            <p>When two edits change the same thing, the later stamp wins. Edits to different things are both kept, and deleted items stay deleted. Every device follows the same rules, so they all end with the same data, whatever order the edits arrive in.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section id="rules" data-braid="0.2,0.8">
+      <h2 class="rv">When two people edit at once</h2>
+      <ul class="naive rv">
+        <li><strong>Both rename the same task</strong><span>The later edit is shown on every device.</span></li>
+        <li><strong>One ticks a task, the other renames it</strong><span>Both changes are kept.</span></li>
+        <li><strong>One deletes a task the other edited</strong><span>The task stays deleted.</span></li>
+        <li><strong>The same edit arrives twice</strong><span>It is applied once.</span></li>
+        <li><strong>Edits arrive in a different order</strong><span>Everyone still ends with the same data.</span></li>
+      </ul>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" data-braid="0,0">
+      <h2 class="rv">Questions</h2>
+      <div class="qa rv">
+        <details><summary>Does Weft need an internet connection?</summary><p>No. Everything you do is saved on your phone first. Weft syncs when the connection comes back.</p></details>
+        <details><summary>What happens if two people change the same thing?</summary><p>The later edit is shown on every device. If they changed different things, both changes are kept.</p></details>
+        <details><summary>What if someone deletes a task that someone else edited?</summary><p>The task stays deleted on every device.</p></details>
+        <details><summary>What if my phone's clock is wrong?</summary><p>Weft does not depend on the phone's clock alone. An edit made after seeing another edit always counts as later.</p></details>
+        <details><summary>Can the same edit be applied twice?</summary><p>No. Every edit has a unique id, so sending it again changes nothing.</p></details>
+      </div>
+    </section>
+
+    <footer class="foot" data-braid="0,0">
+      <h2 class="rv">Keep working when the signal drops</h2>
+      <p class="rv">The demos on this page run in your browser and need no sign-up.</p>
+      <p class="rv"><a class="btn" href="#try">Try the merge</a></p>
+    </footer>
+  </main>
+</div>
+<!--/BODY-->
+<script src="script.js"></script>
+</body>
+</html>
