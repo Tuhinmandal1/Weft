@@ -7,6 +7,36 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pad = (n) => String(n).padStart(2, '0');
 
 /* ------------------------------------------------------------------
+   Theme toggle & scroll progress indicator
+------------------------------------------------------------------ */
+(function chrome() {
+  const root = document.documentElement;
+  const btn = $('#themeBtn');
+  try {
+    const saved = localStorage.getItem('weft-theme');
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+  } catch {}
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const sysDark = matchMedia('(prefers-color-scheme:dark)').matches;
+      const cur = root.getAttribute('data-theme') || (sysDark ? 'dark' : 'light');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('weft-theme', next); } catch {}
+      dispatchEvent(new CustomEvent('weft:theme'));
+    });
+  }
+  function updateProgress() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+    root.style.setProperty('--scroll-p', p.toFixed(4));
+  }
+  addEventListener('scroll', updateProgress, { passive: true });
+  addEventListener('resize', updateProgress);
+  updateProgress();
+})();
+
+/* ------------------------------------------------------------------
    The engine. A tiny version of what the real project will implement.
    - every edit is an operation with a hybrid logical clock stamp
    - each field keeps the operation with the highest stamp
@@ -78,7 +108,7 @@ class Replica {
   const secs = $$('[data-braid]');
   const cur = { gap: 0.15, weave: 0.85 };
   const tgt = { gap: 0.15, weave: 0.85 };
-  let W = 0, H = 0, colors = {};
+  let W = 0, H = 0, colors = {}, lastScroll = scrollY, vel = 0;
   const LAMBDA = 170;
 
   function readColors() {
@@ -137,7 +167,10 @@ class Replica {
     const sc = scale();
     ctx.clearRect(0, 0, W, H);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-    const phase = scrollY * 0.012 + (reduceMotion ? 0 : t * 0.0004);
+    const dy = scrollY - lastScroll;
+    lastScroll = scrollY;
+    vel = vel * 0.88 + Math.min(28, Math.abs(dy)) * 0.12;
+    const phase = scrollY * 0.012 + (reduceMotion ? 0 : t * 0.0004 + vel * 0.015);
     const ids = [[-1, colors.a], [0, colors.b], [1, colors.c]];
     for (const pass of [0, 1]) for (const [i, col] of ids) strand(i, col, pass, phase);
     const spacing = 150, off = (scrollY * 0.35) % spacing;
@@ -150,7 +183,7 @@ class Replica {
       }
       if (converge > 0.3) {
         ctx.globalAlpha = converge;
-        ctx.beginPath(); ctx.arc(W / 2, y, 9 * sc, 0, 7);
+        ctx.beginPath(); ctx.arc(W / 2, y, (9 + (reduceMotion ? 0 : Math.sin(t * 0.003 + y * 0.02) * 1.4)) * sc, 0, 7);
         ctx.strokeStyle = colors.lime; ctx.lineWidth = 4.5 * sc; ctx.stroke();
         ctx.globalAlpha = 1;
       }
@@ -166,6 +199,7 @@ class Replica {
   const onResize = () => { size(); draw(0); };
   readColors(); size();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(0); });
+  addEventListener('weft:theme', () => { readColors(); draw(0); });
   addEventListener('resize', onResize);
   if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(cv);
   if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
@@ -180,31 +214,42 @@ class Replica {
 ------------------------------------------------------------------ */
 (function board() {
   const el = $('#board');
-  if (!el || reduceMotion) return;
+  if (!el) return;
   const rows = { a: $('[data-r=a]', el), b: $('[data-r=b]', el), s: $('[data-r=s]', el) };
+  const btns = $$('.board-steps button', el);
   const states = [
-    { a: ['Call Ramesh', 'OFFLINE · 3 EDITS WAITING'], b: ['Call plumber ASAP', 'OFFLINE · 2 EDITS WAITING'], s: ['—', 'WAITING'], ok: false, wait: 3400 },
-    { a: ['Call Ramesh', 'SENDING 3 EDITS'], b: ['Call plumber ASAP', 'SENDING 2 EDITS'], s: ['—', 'RECEIVING 5 EDITS'], ok: false, wait: 1700 },
-    { a: ['Call plumber ASAP', 'IN SYNC'], b: ['Call plumber ASAP', 'IN SYNC'], s: ['Call plumber ASAP', '5 EDITS MERGED'], ok: true, wait: 4200 },
+    { a: ['Call Ramesh', 'OFFLINE · 3 EDITS WAITING'], b: ['Call plumber ASAP', 'OFFLINE · 2 EDITS WAITING'], s: ['—', 'WAITING'], ok: false, syncing: false, wait: 3400 },
+    { a: ['Call Ramesh', 'SENDING 3 EDITS'], b: ['Call plumber ASAP', 'SENDING 2 EDITS'], s: ['—', 'RECEIVING 5 EDITS'], ok: false, syncing: true, wait: 1800 },
+    { a: ['Call plumber ASAP', 'IN SYNC'], b: ['Call plumber ASAP', 'IN SYNC'], s: ['Call plumber ASAP', '5 EDITS MERGED'], ok: true, syncing: false, wait: 4200 },
   ];
   function set(span, text, ok) {
     if (span.textContent === text && span.classList.contains('ok') === ok) return;
     span.textContent = text;
     span.classList.toggle('ok', ok);
-    span.classList.remove('flip'); void span.offsetWidth; span.classList.add('flip');
+    if (!reduceMotion) { span.classList.remove('flip'); void span.offsetWidth; span.classList.add('flip'); }
   }
-  let k = 0;
-  function next() {
-    k = (k + 1) % states.length;
+  let k = 0, timer = null;
+  function showStage(idx) {
+    k = idx;
     const st = states[k];
     for (const key in rows) {
       set($('[data-f=title]', rows[key]), st[key][0], st.ok);
       set($('[data-f=status]', rows[key]), st[key][1], st.ok);
     }
-    setTimeout(next, st.wait);
+    el.classList.toggle('is-syncing', !!st.syncing);
+    el.classList.toggle('is-synced', !!st.ok);
+    btns.forEach((b, i) => b.classList.toggle('on', i === k));
   }
-  // The page opens on the first state; the loop starts after its wait.
-  setTimeout(next, states[0].wait);
+  function schedule() {
+    clearTimeout(timer);
+    if (!reduceMotion) timer = setTimeout(() => { showStage((k + 1) % states.length); schedule(); }, states[k].wait);
+  }
+  btns.forEach((b) => b.addEventListener('click', () => {
+    showStage(+b.dataset.stage);
+    schedule();
+  }));
+  showStage(0);
+  schedule();
 })();
 
 /* ------------------------------------------------------------------
@@ -214,11 +259,14 @@ class Replica {
   const range = $('#skewRange');
   if (!range) return;
   const out = $('#skewOut');
+  const presets = $$('.skew-presets button');
   const A = 43200; // 12:00:00 in seconds
   const fmtSec = (s) => pad(Math.floor(s / 3600)) + ':' + pad(Math.floor((s % 3600) / 60)) + ':' + pad(s % 60);
+  let prevPlain = null;
   function update() {
     const n = +range.value;
     out.textContent = n === 0 ? 'exactly right' : n + (n === 1 ? ' minute behind' : ' minutes behind');
+    presets.forEach((b) => b.classList.toggle('on', +b.dataset.val === n));
 
     const aOp = { id: 'A:0001', item: 't', field: 'title', value: 'Call Ramesh', hlc: { wall: A * 1000, c: 0, dev: 'A' } };
     let nowB = 0;
@@ -234,16 +282,21 @@ class Replica {
     $('#naiveStamps').innerHTML = 'A stamped ' + fmtSec(A) + '<br>B stamped ' + fmtSec(bPlain);
     $('#hlcStamps').innerHTML = 'A stamped ' + fmtSec(A) + '.0<br>B stamped ' + fmtSec(Math.floor(bOp.hlc.wall / 1000)) + '.' + bOp.hlc.c;
 
-    const show = (id, box, wins) => {
+    const show = (id, box, wins, pulse) => {
       $(id).innerHTML = wins
         ? '<span class="tag">Correct</span>“Call Ramesh at 5” wins.'
         : '<span class="tag">Lost edit</span>“Call Ramesh” wins and B’s newest edit disappears.';
-      $(box).className = 'verdict ' + (wins ? 'good' : 'bad');
+      const el = $(box);
+      el.className = 'verdict ' + (wins ? 'good' : 'bad');
+      if (pulse && !reduceMotion) { void el.offsetWidth; el.classList.add('pulse'); }
     };
-    show('#naiveResult', '#vNaive', plainBWins);
-    show('#hlcResult', '#vHlc', hlcBWins);
+    const flipped = prevPlain !== null && prevPlain !== plainBWins;
+    prevPlain = plainBWins;
+    show('#naiveResult', '#vNaive', plainBWins, flipped);
+    show('#hlcResult', '#vHlc', hlcBWins, false);
   }
   range.addEventListener('input', update);
+  presets.forEach((b) => b.addEventListener('click', () => { range.value = b.dataset.val; update(); }));
   update();
 })();
 
@@ -254,7 +307,7 @@ class Replica {
   const root = $('#play');
   if (!root) return;
   const logEl = $('#log');
-  let reps, online, server, lines;
+  let reps, online, server, lines, nextId = 4, changedItems = new Set(), syncedDevs = new Set();
   const other = (d) => (d === 'A' ? 'B' : 'A');
   const fieldWord = { title: 'the name', done: 'the tick', deleted: 'whether it exists' };
 
@@ -263,6 +316,9 @@ class Replica {
     reps = { A: new Replica('A', () => Date.now()), B: new Replica('B', () => Date.now()) };
     online = { A: true, B: true };
     lines = [];
+    nextId = 4;
+    changedItems = new Set();
+    syncedDevs = new Set();
     [['t1', 'Buy milk'], ['t2', 'Pay electricity bill'], ['t3', 'Call plumber']].forEach(([id, title], k) => {
       const hlc = { wall: 1, c: k, dev: 'S' };
       server.log.push({ id: 'S:t' + k, item: id, field: 'title', value: title, hlc });
@@ -303,6 +359,8 @@ class Replica {
       const op = server.log[r.cursor++];
       const res = r.receive(op);
       if (res.status === 'duplicate') continue;
+      changedItems.add(d + ':' + op.item);
+      syncedDevs.add(d);
       const author = op.hlc.dev;
       const title = esc(nameOf(d, op.item));
       if (op.field === 'deleted' && op.value) {
@@ -311,7 +369,10 @@ class Replica {
           : d + ' received ' + author + '’s edit: deleted “' + title + '”. It disappears on every device.');
         continue;
       }
-      if (res.status === 'added') continue;
+      if (res.status === 'added') {
+        if (op.field === 'title') say(d, d + ' received new task “' + title + '” from ' + author + '.');
+        continue;
+      }
       const mine = res.status === 'took' ? res.prev : res.cur;
       if (mine && unsynced.has(mine.id) && mine.v !== op.value) {
         const win = res.status === 'took' ? author : d;
@@ -328,13 +389,18 @@ class Replica {
   function phoneHTML(dev) {
     const r = reps[dev];
     const items = [...r.items.entries()].filter(([, f]) => !(f.deleted && f.deleted.v));
-    return '<section class="pphone" data-dev="' + dev + '" aria-label="Phone ' + dev + '">' +
+    const cls = 'pphone' + (!online[dev] ? ' offline' : '') + (syncedDevs.has(dev) ? ' synced-glow' : '');
+    return '<section class="' + cls + '" data-dev="' + dev + '" aria-label="Phone ' + dev + '">' +
       '<div class="phead"><i class="badge ' + dev.toLowerCase() + '">' + dev + '</i><strong>Phone ' + dev + '</strong>' +
       '<button type="button" class="air" aria-pressed="' + !online[dev] + '">Airplane mode: ' + (online[dev] ? 'off' : 'on') + '</button></div>' +
-      '<ul class="tasks">' + items.map(([id, f]) =>
-        '<li><input type="checkbox" data-id="' + id + '"' + (f.done && f.done.v ? ' checked' : '') + ' aria-label="Done">' +
-        '<input class="title" type="text" data-id="' + id + '" value="' + esc(f.title ? f.title.v : '') + '" aria-label="Task name">' +
-        '<button type="button" class="del" data-id="' + id + '" aria-label="Delete task">✕</button></li>').join('') + '</ul>' +
+      '<ul class="tasks">' + items.map(([id, f]) => {
+        const isDone = !!(f.done && f.done.v);
+        const rowCls = changedItems.has(dev + ':' + id) ? ' class="flash"' : '';
+        return '<li' + rowCls + '><input type="checkbox" data-id="' + id + '"' + (isDone ? ' checked' : '') + ' aria-label="Done">' +
+          '<input class="title' + (isDone ? ' done-text' : '') + '" type="text" data-id="' + id + '" value="' + esc(f.title ? f.title.v : '') + '" aria-label="Task name">' +
+          '<button type="button" class="del" data-id="' + id + '" aria-label="Delete task">✕</button></li>';
+      }).join('') + '</ul>' +
+      '<form class="add-row" data-dev="' + dev + '"><input type="text" placeholder="Add task on ' + dev + '…" aria-label="New task on Phone ' + dev + '"><button type="submit">+ Add</button></form>' +
       '<p class="sub">' + (online[dev] ? 'Connected. Edits sync at once.' : 'No signal. Edits are saved on this phone.') +
       ' Waiting to send: <b>' + r.outbox.length + '</b></p></section>';
   }
@@ -342,11 +408,33 @@ class Replica {
     const active = document.activeElement;
     const keep = active && active.classList && active.classList.contains('air') ? active.closest('.pphone').dataset.dev : null;
     root.innerHTML = phoneHTML('A') + phoneHTML('B');
+    changedItems.clear();
+    if (syncedDevs.size) {
+      const clearGlow = [...syncedDevs];
+      syncedDevs.clear();
+      setTimeout(() => clearGlow.forEach((d) => { const p = $('.pphone[data-dev=' + d + ']', root); if (p) p.classList.remove('synced-glow'); }), 750);
+    }
     if (keep) { const b = $('.pphone[data-dev=' + keep + '] .air', root); if (b) b.focus(); }
   }
   function afterEdit(dev) { sync(dev); syncAll(); render(); }
 
+  root.addEventListener('submit', (e) => {
+    const form = e.target.closest('.add-row');
+    if (!form) return;
+    e.preventDefault();
+    const dev = form.dataset.dev;
+    const inp = $('input', form);
+    const val = inp.value.trim();
+    if (!val) return;
+    const id = 't' + (nextId++);
+    reps[dev].edit(id, 'title', val);
+    reps[dev].edit(id, 'done', false);
+    if (!online[dev]) say(dev, dev + ' added “' + esc(val) + '” offline. Waiting for signal.');
+    afterEdit(dev);
+  });
+
   root.addEventListener('change', (e) => {
+    if (e.target.closest('.add-row')) return;
     const dev = e.target.closest('.pphone')?.dataset.dev;
     const id = e.target.dataset.id;
     if (!dev || !id) return;
@@ -403,7 +491,14 @@ class Replica {
   if (!stage) return;
   const wrap = $('.stage-wrap');
   const items = $$('.step');
+  const dots = $$('#stageDots button');
   const cap = $('#stageCap');
+  function apply(n) {
+    items.forEach((s, i) => s.classList.toggle('on', i === n));
+    dots.forEach((d, i) => d.classList.toggle('on', i === n));
+    for (let k = 1; k <= items.length; k++) stage.classList.toggle('s' + k, k <= n + 1);
+    cap.textContent = (n + 1) + ' of ' + items.length + ' · ' + items[n].dataset.title;
+  }
   function update() {
     const small = matchMedia('(max-width:860px)').matches;
     const sticky = wrap && getComputedStyle(wrap).position === 'sticky';
@@ -412,10 +507,18 @@ class Replica {
       : innerHeight * (small ? 0.65 : 0.5);
     let n = 0;
     items.forEach((s, i) => { if (s.getBoundingClientRect().top < line) n = i; });
-    items.forEach((s, i) => s.classList.toggle('on', i === n));
-    for (let k = 1; k <= items.length; k++) stage.classList.toggle('s' + k, k <= n + 1);
-    cap.textContent = (n + 1) + ' of ' + items.length + ' · ' + items[n].dataset.title;
+    apply(n);
   }
+  function jumpTo(i) {
+    const small = matchMedia('(max-width:860px)').matches;
+    const sticky = wrap && getComputedStyle(wrap).position === 'sticky';
+    const offset = small && sticky ? wrap.getBoundingClientRect().height + 16 : innerHeight * 0.25;
+    const y = items[i].getBoundingClientRect().top + scrollY - offset;
+    scrollTo({ top: Math.max(0, y), behavior: reduceMotion ? 'auto' : 'smooth' });
+    apply(i);
+  }
+  dots.forEach((d) => d.addEventListener('click', () => jumpTo(+d.dataset.step)));
+  items.forEach((s, i) => s.addEventListener('click', () => jumpTo(i)));
   addEventListener('scroll', update, { passive: true });
   addEventListener('resize', update);
   update();

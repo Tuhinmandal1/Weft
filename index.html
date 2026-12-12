@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Weft</title>
-<meta name="claude:search" content="Weft is a sync feature that keeps lists and notes working without internet and merges every device when it reconnects. The page lets you switch two sample phones to airplane mode, edit the same task and watch them merge, and drag a clock slider. It uses a violet, orange and teal palette with a braided strand down the left edge. Also called offline sync or conflict-free merge demo.">
+<meta name="claude:search" content="Weft is a sync feature that keeps lists and notes working without internet and merges every device when it reconnects. The page lets you switch two sample phones to airplane mode, edit the same task and watch them merge, and drag a clock slider. It uses a cobalt, terracotta and emerald palette with a braided strand down the left edge. Also called offline sync or conflict-free merge demo.">
 <meta name="description" content="Weft keeps your lists and notes working without internet and merges every device when you reconnect.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="scroll-bar" aria-hidden="true"><span></span></div>
 <!--BODY-->
 <div class="shell">
   <aside class="rail" aria-hidden="true"><canvas id="rail"></canvas></aside>
@@ -23,6 +24,10 @@
         <a href="#how">How it works</a>
         <a href="#faq">Questions</a>
       </nav>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle color theme" title="Toggle light or dark theme">
+        <svg class="ico-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="ico-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
     </header>
 
     <!-- HERO -->
@@ -39,11 +44,21 @@
         <a class="btn ghost" href="#how">See how it works</a>
       </p>
 
-      <div class="board" id="board" role="img" aria-label="A departure-board style display. Phone A and Phone B are offline with edits waiting. The server then receives five edits and both phones end with the same task title.">
-        <div class="r" aria-hidden="true"><span>DEVICE</span><span>TASK TITLE</span><span>STATUS</span></div>
-        <div class="r" data-r="a" aria-hidden="true"><span><i class="dot a"></i>PHONE A</span><span data-f="title">Call Ramesh</span><span data-f="status">OFFLINE · 3 EDITS WAITING</span></div>
-        <div class="r" data-r="b" aria-hidden="true"><span><i class="dot b"></i>PHONE B</span><span data-f="title">Call plumber ASAP</span><span data-f="status">OFFLINE · 2 EDITS WAITING</span></div>
-        <div class="r" data-r="s" aria-hidden="true"><span><i class="dot c"></i>SERVER</span><span data-f="title">—</span><span data-f="status">WAITING</span></div>
+      <div class="board" id="board">
+        <div class="board-rows" role="img" aria-label="A departure-board style display. Phone A and Phone B are offline with edits waiting. The server then receives five edits and both phones end with the same task title.">
+          <div class="r" aria-hidden="true"><span>DEVICE</span><span>TASK TITLE</span><span>STATUS</span></div>
+          <div class="r" data-r="a" aria-hidden="true"><span><i class="dot a"></i>PHONE A</span><span data-f="title">Call Ramesh</span><span data-f="status">OFFLINE · 3 EDITS WAITING</span></div>
+          <div class="r" data-r="b" aria-hidden="true"><span><i class="dot b"></i>PHONE B</span><span data-f="title">Call plumber ASAP</span><span data-f="status">OFFLINE · 2 EDITS WAITING</span></div>
+          <div class="r" data-r="s" aria-hidden="true"><span><i class="dot c"></i>SERVER</span><span data-f="title">—</span><span data-f="status">WAITING</span></div>
+        </div>
+        <div class="board-bar">
+          <span class="board-hint">Live sync cycle</span>
+          <div class="board-steps" role="group" aria-label="Jump to sync stage">
+            <button type="button" data-stage="0" class="on">1. Offline</button>
+            <button type="button" data-stage="1">2. Syncing</button>
+            <button type="button" data-stage="2">3. Merged</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -60,7 +75,15 @@
       <p class="rv">Weft gives every change a stamp that does not rely on a phone having the right time, and every device follows the same rule to merge them. Drag the slider to see why that matters.</p>
 
       <div class="panel skew rv" id="skew">
-        <label for="skewRange">Phone B's clock is <output id="skewOut" for="skewRange">5 minutes behind</output></label>
+        <div class="skew-head">
+          <label for="skewRange">Phone B's clock is <output id="skewOut" for="skewRange">5 minutes behind</output></label>
+          <div class="skew-presets" role="group" aria-label="Clock offset presets">
+            <button type="button" data-val="0">0m</button>
+            <button type="button" data-val="2">2m</button>
+            <button type="button" data-val="5" class="on">5m</button>
+            <button type="button" data-val="10">10m</button>
+          </div>
+        </div>
         <input type="range" id="skewRange" min="0" max="10" step="1" value="5">
         <ol class="story">
           <li><b>12:00:00</b><span><i class="badge a">A</i> renames the task to “Call Ramesh”. Its clock is correct.</span></li>
@@ -154,7 +177,16 @@
                 <text x="240" y="380">Same data on every device</text>
               </g>
             </svg>
-            <figcaption id="stageCap">1 of 5 · Write to the phone first</figcaption>
+            <div class="stage-foot">
+              <figcaption id="stageCap">1 of 5 · Write to the phone first</figcaption>
+              <div class="stage-dots" id="stageDots" role="group" aria-label="Jump to step">
+                <button type="button" data-step="0" class="on" aria-label="Step 1: Write to the phone first"></button>
+                <button type="button" data-step="1" aria-label="Step 2: Give it a stamp"></button>
+                <button type="button" data-step="2" aria-label="Step 3: Send it when there is signal"></button>
+                <button type="button" data-step="3" aria-label="Step 4: The server puts everything in order"></button>
+                <button type="button" data-step="4" aria-label="Step 5: Every device merges the same way"></button>
+              </div>
+            </div>
           </figure>
         </div>
 
