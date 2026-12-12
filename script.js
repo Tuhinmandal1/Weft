@@ -99,20 +99,25 @@ class Replica {
     const [g, w] = found.dataset.braid.split(',').map(Number);
     tgt.gap = g; tgt.weave = w;
   }
-  const clampX = (x) => Math.max(5, Math.min(W - 5, x));
+  const scale = () => Math.min(1, W / 48);
+  const clampX = (x) => {
+    const padX = Math.ceil(6.6 * scale()) + 1;
+    return Math.max(padX, Math.min(W - padX, x));
+  };
   function xAt(i, y, phase) {
     const mx = W * 0.36;
     return clampX(W / 2 + i * cur.gap * mx + cur.weave * mx * Math.sin((y / LAMBDA) * Math.PI * 2 + i * 2.094 + phase));
   }
   function strand(i, col, pass, phase) {
+    const sc = scale();
     let run = [], prev = null;
     const flush = () => {
       if (run.length > 1) {
         ctx.beginPath();
         ctx.moveTo(run[0][0], run[0][1]);
         for (let k = 1; k < run.length; k++) ctx.lineTo(run[k][0], run[k][1]);
-        if (pass === 1) { ctx.strokeStyle = colors.ground; ctx.lineWidth = 7; ctx.stroke(); }
-        ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.stroke();
+        if (pass === 1) { ctx.strokeStyle = colors.ground; ctx.lineWidth = 7 * sc; ctx.stroke(); }
+        ctx.strokeStyle = col; ctx.lineWidth = 3.2 * sc; ctx.stroke();
       }
       run = [];
     };
@@ -128,6 +133,8 @@ class Replica {
     flush();
   }
   function draw(t) {
+    if (!W || !H) return;
+    const sc = scale();
     ctx.clearRect(0, 0, W, H);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
     const phase = scrollY * 0.012 + (reduceMotion ? 0 : t * 0.0004);
@@ -137,14 +144,14 @@ class Replica {
     const converge = Math.max(0, 1 - Math.min(1, cur.gap + cur.weave));
     for (let y = -off; y < H + spacing; y += spacing) {
       for (const [i, col] of ids) {
-        ctx.beginPath(); ctx.arc(xAt(i, y, phase), y, 4.6, 0, 7);
+        ctx.beginPath(); ctx.arc(xAt(i, y, phase), y, 4.6 * sc, 0, 7);
         ctx.fillStyle = colors.ground; ctx.fill();
-        ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.4 * sc; ctx.stroke();
       }
       if (converge > 0.3) {
         ctx.globalAlpha = converge;
-        ctx.beginPath(); ctx.arc(W / 2, y, 9, 0, 7);
-        ctx.strokeStyle = colors.lime; ctx.lineWidth = 4.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(W / 2, y, 9 * sc, 0, 7);
+        ctx.strokeStyle = colors.lime; ctx.lineWidth = 4.5 * sc; ctx.stroke();
         ctx.globalAlpha = 1;
       }
     }
@@ -156,9 +163,12 @@ class Replica {
     draw(t);
     if (!reduceMotion) requestAnimationFrame(frame);
   }
+  const onResize = () => { size(); draw(0); };
   readColors(); size();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(0); });
-  addEventListener('resize', () => { size(); draw(0); });
+  addEventListener('resize', onResize);
+  if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(cv);
+  if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
   if (reduceMotion) {
     const still = () => { pick(); cur.gap = tgt.gap; cur.weave = tgt.weave; draw(0); };
     addEventListener('scroll', still, { passive: true }); still();
@@ -391,11 +401,15 @@ class Replica {
 (function steps() {
   const stage = $('#stage');
   if (!stage) return;
+  const wrap = $('.stage-wrap');
   const items = $$('.step');
   const cap = $('#stageCap');
   function update() {
     const small = matchMedia('(max-width:860px)').matches;
-    const line = innerHeight * (small ? 0.8 : 0.5);
+    const sticky = wrap && getComputedStyle(wrap).position === 'sticky';
+    const line = small && sticky
+      ? Math.min(innerHeight * 0.85, Math.max(wrap.getBoundingClientRect().bottom + 48, innerHeight * 0.65))
+      : innerHeight * (small ? 0.65 : 0.5);
     let n = 0;
     items.forEach((s, i) => { if (s.getBoundingClientRect().top < line) n = i; });
     items.forEach((s, i) => s.classList.toggle('on', i === n));
