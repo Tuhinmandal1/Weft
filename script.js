@@ -34,6 +34,22 @@ const pad = (n) => String(n).padStart(2, '0');
   addEventListener('scroll', updateProgress, { passive: true });
   addEventListener('resize', updateProgress);
   updateProgress();
+
+  $$('.btn-apk').forEach((link) => {
+    let resetTimer = null;
+    link.addEventListener('click', () => {
+      const meta = $('.apk-meta', link);
+      link.classList.remove('is-started');
+      void link.offsetWidth;
+      link.classList.add('is-started');
+      if (meta) meta.textContent = '✓ Started';
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        link.classList.remove('is-started');
+        if (meta) meta.textContent = meta.dataset.default || '46.3 MB';
+      }, 2800);
+    });
+  });
 })();
 
 /* ------------------------------------------------------------------

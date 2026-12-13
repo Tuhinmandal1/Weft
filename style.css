@@ -117,6 +117,26 @@ code{font-family:var(--mono);font-size:.88em}
 .btn.ghost:hover{border-color:var(--ink);box-shadow:var(--shadow)}
 .btn.small{padding:.55em 1.1em;font-size:.92rem}
 
+/* animated Android APK download button */
+.btn-apk{position:relative;overflow:hidden;gap:10px;padding:.76em 1.15em .76em 1.25em;
+  background:var(--a);color:var(--on-a);border-color:var(--a);
+  box-shadow:0 10px 26px -10px color-mix(in srgb,var(--a) 62%,transparent)}
+.btn-apk::before{content:"";position:absolute;inset:-40% auto -40% -35%;width:32%;pointer-events:none;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,.28),transparent);
+  transform:skewX(-18deg);animation:apkSheen 4.4s ease-in-out infinite}
+.btn-apk::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--lime);
+  transform:scaleX(0);transform-origin:left center;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.btn-apk.is-started::after{transform:scaleX(1)}
+.btn-apk:hover{box-shadow:0 14px 30px -10px color-mix(in srgb,var(--a) 72%,transparent)}
+.btn-apk .apk-ico{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:50%;
+  background:color-mix(in srgb,var(--on-a) 16%,transparent);flex:none}
+.btn-apk:hover .apk-arrow,.btn-apk:focus-visible .apk-arrow{animation:apkDrop .75s cubic-bezier(.2,.8,.2,1) infinite}
+.btn-apk .apk-meta{font:700 .74rem/1 var(--mono);letter-spacing:.03em;padding:.38em .62em;border-radius:999px;
+  background:color-mix(in srgb,var(--on-a) 16%,transparent);color:var(--on-a);white-space:nowrap;transition:background-color .25s,color .25s}
+.btn-apk.is-started .apk-meta{background:var(--lime);color:var(--on-lime)}
+@keyframes apkSheen{0%,58%{transform:translateX(0) skewX(-18deg)}88%,100%{transform:translateX(460%) skewX(-18deg)}}
+@keyframes apkDrop{0%,100%{transform:translateY(0)}50%{transform:translateY(2.5px)}}
+
 /* departure board */
 .board{position:relative;margin-top:clamp(24px,4.5vh,64px);background:var(--board);color:var(--board-ink);border-radius:16px;overflow:hidden;
   border:1px solid rgba(148,163,184,.18);box-shadow:0 20px 44px -18px rgba(11,17,32,.42);
@@ -342,6 +362,7 @@ input[type=range]{width:100%;accent-color:var(--a);margin:0 0 20px;min-height:36
   .air{font-size:.78rem;padding:.38em .8em}
 }
 @media (max-width:540px){
+  .cta .btn{width:100%}
   .board .r:first-child{display:none}
   .board .r{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 14px}
   .board .r>span:nth-child(2){grid-column:2;text-align:right;font-weight:700}
